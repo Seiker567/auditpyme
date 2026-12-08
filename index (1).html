@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e1116">
+<title>Deporte 2027</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#0e1116;color:#f4f5f7;font-family:-apple-system,system-ui,Roboto,sans-serif;max-width:460px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px 40px}
+h1{font-size:24px;}.cap::first-letter,h1::first-letter,.mes b::first-letter{text-transform:uppercase}
+.sub{color:#8b93a3;font-size:14px;margin:4px 0 16px}
+.card{background:#181d26;border-radius:20px;padding:16px;margin-bottom:12px;border-left:6px solid var(--c)}
+.top{display:flex;justify-content:space-between;align-items:baseline}
+.top b{font-size:18px}
+.num{font-size:40px;font-weight:800;color:var(--c)}
+.num small{font-size:18px;color:#8b93a3}
+.bar{height:8px;background:#2a313e;border-radius:9px;overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%;background:var(--c)}
+.saldo{font-size:13px;font-weight:700}
+.pos{color:#4ade80}.neg{color:#fb7185}.cero{color:#8b93a3}
+.btns{display:flex;gap:6px}
+button,input,select{font:inherit;font-size:16px;border:0;border-radius:12px;background:#2a313e;color:#fff;padding:11px 8px}
+.btns button{flex:1;font-weight:700}
+.btns .ok{background:var(--c);color:#0e1116;flex:1.6}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;margin-top:10px}
+.cal span{font-size:11px;color:#8b93a3}
+.cal button{padding:0;aspect-ratio:1;font-size:14px}
+.cal .hecho{background:#166534}.cal .falta{background:#7f1d33}.cal .futuro{opacity:.4}
+.cal .sel{outline:2px solid #fff}
+.mes{display:flex;justify-content:space-between;align-items:center;margin-top:22px;}.cap::first-letter,h1::first-letter,.mes b::first-letter{text-transform:uppercase}
+details{margin-top:22px;color:#8b93a3}
+details>*:not(summary){margin-top:10px;width:100%}
+.aviso{background:#3b2f0b;color:#fde68a;padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:14px}
+.resumen{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#1e3a8a,#6d28d9);border-radius:24px;padding:18px;margin-bottom:14px}
+.anillo{width:96px;height:96px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(#4ade80 calc(var(--p)*1%),#ffffff22 0)}
+.anillo b{width:76px;height:76px;border-radius:50%;background:#2e2a86;display:grid;place-items:center;font-size:22px}
+.datos{flex:1;display:grid;gap:6px;font-size:14px}.datos b{font-size:20px}
+.num{cursor:pointer}.card{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,#181d26),#181d26 60%)}
+.bar i{transition:width .3s}button:active{transform:scale(.94)}
+.anio{background:#181d26;border-radius:20px;padding:16px;margin-top:22px}
+.meses{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;height:110px;margin-top:12px}
+.meses div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:#8b93a3;gap:4px;cursor:pointer}
+.meses i{display:block;width:100%;border-radius:5px;background:linear-gradient(#4ade80,#38bdf8);min-height:3px}
+.tot{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="aviso" class="aviso" hidden>Modo prueba: el reto empieza el 1 de enero de 2027. Lo que apuntes ahora se guarda aparte. Toca cualquier día del calendario para simular.</div>
+<h1 id="titulo"></h1>
+<div class="sub" id="sub"></div>
+<div class="resumen" id="resumen"></div>
+<div id="lista"></div>
+<div class="mes"><button id="ant">◀</button><b id="mesNom"></b><button id="sig">▶</button></div>
+<div class="cal" id="cal"></div>
+<div class="anio"><b>Tu año</b><div class="sub" style="margin:2px 0 0">Días completos por mes</div><div class="meses" id="meses"></div><div id="totales"></div></div>
+<details>
+  <summary>Ajustes</summary>
+  <input id="nombre" placeholder="Nuevo ejercicio">
+  <select id="ciclo"><option value="1">Reinicia cada mes</option><option value="2">Reinicia cada 2 meses</option></select>
+  <button id="add">Añadir ejercicio</button>
+  <div id="quitar"></div>
+  <button id="exp">Guardar copia de seguridad</button>
+  <label>Restaurar copia<input type="file" id="imp" accept=".json"></label>
+  <button id="borrar">Borrar todos los registros</button>
+</details>
+<script>
+const INI=new Date(2027,0,1), FIN=new Date(2027,11,31);
+const real=new Date(); real.setHours(0,0,0,0);
+const prueba=real<INI;
+const KEY=prueba?'deporte-prueba':'deporte-2027';
+const COL=['#38bdf8','#fbbf24','#c084fc','#4ade80','#fb923c','#f472b6'];
+const $=id=>document.getElementById(id);
+const k=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fecha=s=>{const [a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d)};
+const nuevo=()=>({ex:[{id:'f',n:'Flexiones',c:1,desde:k(INI)},{id:'a',n:'Abdominales',c:2,desde:k(INI)},{id:'s',n:'Sentadillas',c:2,desde:k(INI)}],reg:{}});
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){} S=S||nuevo();
+// En modo prueba, "hoy" es el día más avanzado que se haya tocado
+let hoy=prueba?INI:(real>FIN?FIN:real), sel=hoy, mes=sel.getMonth();
+
+function toca(d,e){
+  const ini=new Date(2027,d.getMonth()-d.getMonth()%e.c,1);
+  return Math.round((d-ini)/864e5)+1;
+}
+const hecho=(d,e)=>(S.reg[k(d)]||{})[e.id]||0;
+function saldo(e){
+  let t=0;
+  for(let d=new Date(fecha(e.desde));d<=hoy;d.setDate(d.getDate()+1)){
+    const x=hecho(d,e)-toca(d,e);
+    t+= +d===+hoy ? Math.max(0,x) : x;   // hoy no genera deuda hasta que termine
+  }
+  return t;
+}
+const activos=d=>S.ex.filter(e=>k(d)>=e.desde);
+function guardar(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('No se ha podido guardar en este navegador')}pintar()}
+function pon(id,v){(S.reg[k(sel)]=S.reg[k(sel)]||{})[id]=Math.max(0,v);guardar()}
+function el(tag,txt,cls){const x=document.createElement(tag);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x}
+
+const completo=d=>activos(d).every(e=>hecho(d,e)>=toca(d,e));
+function extras(){
+  const a=activos(sel);
+  const p=Math.round(a.reduce((t,e)=>t+Math.min(1,hecho(sel,e)/toca(sel,e)),0)/a.length*100);
+  let racha=0; const d=new Date(hoy); if(!completo(d))d.setDate(d.getDate()-1);
+  while(d>=INI&&completo(d)){racha++;d.setDate(d.getDate()-1)}
+  const ring=el('div',null,'anillo'); ring.style.setProperty('--p',p); ring.append(el('b',p+'%'));
+  const info=el('div',null,'datos');
+  info.append(el('b',p>=100?'¡Día completado! 🎉':p>0?'Vas bien 💪':'A por ello'),el('div',`🔥 Racha: ${racha} ${racha===1?'día':'días'}`),el('div',`📅 Día ${Math.round((hoy-INI)/864e5)+1} de 365`));
+  $('resumen').replaceChildren(ring,info);
+  $('meses').replaceChildren(...[...'EFMAMJJASOND'].map((letra,m)=>{
+    let ok=0, n=new Date(2027,m+1,0).getDate();
+    for(let i=1;i<=n;i++){const x=new Date(2027,m,i); if(x<=hoy&&completo(x))ok++}
+    const c=el('div'), bar=el('i'); bar.style.height=(ok/n*75)+'px'; c.append(bar,el('span',letra));
+    c.onclick=()=>{mes=m;pintar()}; return c;
+  }));
+  $('totales').replaceChildren(...S.ex.map(e=>{
+    const t=Object.entries(S.reg).reduce((x,[f,v])=>x+(fecha(f)<=hoy?v[e.id]||0:0),0);
+    const f=el('div',null,'tot'); f.append(el('span',e.n),el('b',t+' en total')); return f;
+  }));
+}
+function pintar(){
+  $('titulo').textContent=sel.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  $('sub').textContent=+sel===+hoy?'Esto toca hoy':'Editando un día anterior';
+  $('lista').replaceChildren(...activos(sel).map(e=>{
+    const t=toca(sel,e), h=hecho(sel,e), s=saldo(e);
+    const c=el('div',null,'card'); c.style.setProperty('--c',COL[S.ex.indexOf(e)%COL.length]);
+    const top=el('div',null,'top');
+    top.append(el('b',e.n),el('span',s>0?`Banco +${s}`:s<0?`Debes ${-s}`:'Al día','saldo '+(s>0?'pos':s<0?'neg':'cero')));
+    const n=el('div',h,'num'); n.title='Toca para escribir la cantidad'; n.onclick=()=>{const v=prompt(`¿Cuántas ${e.n.toLowerCase()} has hecho?`,h); if(v!==null&&v.trim()!==''&&Number.isFinite(+v))pon(e.id,Math.round(+v))}; n.append(el('small',` / ${t}${h>=t?'  ✓':''}`));
+    const bar=el('div',null,'bar'), i=el('i'); i.style.width=Math.min(100,h/t*100)+'%'; bar.append(i);
+    const b=el('div',null,'btns');
+    [['−1',h-1],['+1',h+1],['+5',h+5],['+10',h+10],['Hecho',Math.max(h,t),'ok']].forEach(([txt,v,cls])=>{
+      const x=el('button',txt,cls); x.onclick=()=>pon(e.id,v); b.append(x);
+    });
+    c.append(top,n,bar,b); return c;
+  }));
+
+  extras();
+  const first=new Date(2027,mes,1);
+  $('mesNom').textContent=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const cells=['L','M','X','J','V','S','D'].map(x=>el('span',x));
+  for(let i=0;i<(first.getDay()+6)%7;i++)cells.push(el('span'));
+  for(let d=new Date(first);d.getMonth()===mes;d.setDate(d.getDate()+1)){
+    const dia=new Date(d), b=el('button',dia.getDate());
+    const ok=activos(dia).every(e=>hecho(dia,e)>=toca(dia,e));
+    const futuro=dia>hoy && !prueba;
+    if(ok&&dia<=hoy)b.className='hecho'; else if(dia<hoy)b.className='falta';
+    if(futuro)b.classList.add('futuro');
+    if(+dia===+sel)b.classList.add('sel');
+    b.disabled=futuro;
+    b.onclick=()=>{if(prueba&&dia>hoy)hoy=dia;sel=dia;pintar();scrollTo(0,0)};
+    cells.push(b);
+  }
+  $('cal').replaceChildren(...cells);
+
+  $('quitar').replaceChildren(...S.ex.slice(3).map(e=>{
+    const b=el('button','Quitar '+e.n);
+    b.onclick=()=>{if(confirm(`¿Quitar ${e.n}?`)){S.ex=S.ex.filter(x=>x!==e);guardar()}};
+    return b;
+  }));
+}
+$('borrar').onclick=()=>{if(confirm('¿Borrar todos los registros?')){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}};
+$('ant').onclick=()=>{mes=Math.max(0,mes-1);pintar()};
+$('sig').onclick=()=>{mes=Math.min(11,mes+1);pintar()};
+$('add').onclick=()=>{
+  const n=$('nombre').value.trim(); if(!n)return;
+  S.ex.push({id:'x'+Date.now(),n,c:+$('ciclo').value,desde:k(hoy)}); // sin deuda hacia atrás
+  $('nombre').value=''; sel=hoy; guardar();
+};
+$('exp').onclick=()=>{
+  const a=el('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download='deporte-copia.json'; a.click();
+};
+$('imp').onchange=async ev=>{
+  try{const o=JSON.parse(await ev.target.files[0].text()); if(!Array.isArray(o.ex)||!o.reg)throw 0; S=o; guardar()}
+  catch(e){alert('Archivo no válido')}
+};
+// Si la app queda abierta y cambia el día, recargar
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&new Date().toDateString()!==real.toDateString())location.reload()});
+$("aviso").hidden=!prueba;
+pintar();
+</script>
+</body>
+</html>
